@@ -198,7 +198,7 @@
   const box = document.getElementById("map");
   const at = [+box.dataset.lat, +box.dataset.lng];
   const m = L.map(box, { scrollWheelZoom: false }).setView(at, 16);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  addBaseLayers(m);
   L.marker(at).addTo(m);
 </script>
 {% endblock %}
