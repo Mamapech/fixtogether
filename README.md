@@ -15,7 +15,7 @@ There are three kinds of users.
 **Citizens** can
 
 - sign up with their national ID and phone number, then confirm with a 6 digit OTP
-- report damage: photo (or a sample photo), description, an optional voice note for people who don't like typing, GPS button and a draggable pin on the map (street map or satellite photo, switch with the layer button on the map)
+- report damage: photo (or a sample photo), description, an optional voice note for people who don't like typing, GPS button and a draggable pin on a map that switches between a street map and a satellite view (OpenStreetMap and Esri imagery)
 - see the AI result right away before sending, including a heatmap of where the model "looked"
 - follow all their cases with a timeline of every status change, cancel a case that hasn't been reviewed yet
 - get notifications when something changes, and rate the repair (1 to 5 stars) after the case is closed
@@ -23,7 +23,7 @@ There are three kinds of users.
 **Officers** (the local office, e.g. a municipality) get a dashboard with
 
 - KPI cards: total cases, waiting for review, being repaired, closed, approved budget, average rating
-- a map of every case in their area, colored by status (street or satellite view), and a donut chart of severity from the AI reports
+- a map of every case in their area, colored by status, with the same street/satellite toggle, and a donut chart of severity from the AI reports
 - a case table with a status filter
 - approve / reject / cancel a case, or ask the AI to evaluate the photo again
 - issue a work order: pick a repair team, set the budget (prefilled with the AI estimate), deadline and instructions
@@ -113,7 +113,11 @@ createdb -U postgres fixtogether
 
 or run `docker compose up -d` to start Postgres in Docker (user/password `postgres`/`postgres`). Don't run both: the Docker one also uses port 5432.
 
-If you installed Postgres with the EnterpriseDB installer on macOS, `psql` and `createdb` aren't on your PATH. They're in `/Library/PostgreSQL/<version>/bin/`, so either use the full path or add that folder to your PATH.
+If you installed Postgres with the EnterpriseDB installer on macOS, `psql` and `createdb` aren't on your PATH. They're in `/Library/PostgreSQL/<version>/bin/`, so use the full path, for example:
+
+```bash
+/Library/PostgreSQL/18/bin/createdb -h localhost -U postgres fixtogether
+```
 
 ### 2. Install
 
@@ -124,7 +128,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `.env` and set `DATABASE_URL` to your real Postgres user and password. The example uses `postgres`/`postgres`, which only matches the Docker setup; with any other install you'll get `password authentication failed` until you change it. Also change `SECRET_KEY`, and `ADMIN_PASSWORD` if you want the officer accounts to have their own password.
+Open `.env` and set `DATABASE_URL` to your real Postgres user and password. The password is the one you chose when you installed Postgres (the same one pgAdmin asks for), not necessarily `postgres`. The example uses `postgres`/`postgres`, which only matches the Docker setup; with any other install you'll get `password authentication failed` until you change it. Also change `SECRET_KEY`, and `ADMIN_PASSWORD` if you want the officer accounts to have their own password.
 
 ### 3. Train the model
 
@@ -172,18 +176,10 @@ Open http://localhost:8000. Demo accounts:
 | Role | Username | Password |
 | --- | --- | --- |
 | Citizen | `somchai`, `paada` | `demo1234` |
-| Officer | `officer01` (Sriracha), `officer02` (Bang Phra) | `ADMIN_PASSWORD` from `.env` (`demo1234` if not set) |
+| Officer | `officer01` (Sriracha), `officer02` (Bang Phra) | `ADMIN_PASSWORD` from `.env` (`demo1234` in `.env.example`) |
 | Repair team | `tech01`, `tech02`, `tech03` | `demo1234` |
 
 When you sign up a new account, the OTP is printed in the server log and shown on the page, since there's no SMS provider connected (`SMS_MODE=console`).
-
-### Common problems
-
-- **"This site can't be reached" on localhost:8000**: the server isn't running. Start it with `uvicorn app.main:app --reload` (with the virtualenv activated) and keep that terminal open.
-- **`password authentication failed for user "postgres"`**: the password in `DATABASE_URL` doesn't match your Postgres. Fix `.env`.
-- **`database "fixtogether" does not exist`**: create it again with `createdb -U postgres fixtogether`, then run `python -m scripts.setup_db`.
-- **Login hangs or gives a 500 after you fixed the database**: the server still holds its old connections. Restart uvicorn.
-- **Maps are grey**: the map tiles come from OpenStreetMap and Esri, so the browser needs internet access. An ad blocker can also block them; turn it off for localhost.
 
 ### Tests
 
@@ -193,6 +189,17 @@ pytest
 ```
 
 The tests cover the state rules, the cost estimate, the metrics, sign up with OTP, and one case going through the whole flow (report, approve, assign, start, submit, send back, resubmit, close, rate). They use a separate database (`TEST_DATABASE_URL`) and skip the database tests if it isn't there.
+
+## Troubleshooting
+
+- **`password authentication failed for user "postgres"`**: the password in `DATABASE_URL` is wrong. Put in the one you set when you installed Postgres.
+- **"This site can't be reached" on localhost:8000**: uvicorn isn't running. Start it with `uvicorn app.main:app --reload` (virtualenv activated) and keep that terminal open.
+- **`address already in use`**: another uvicorn is already on port 8000. Stop it, or start this one with `--port 8001`.
+- **`database "fixtogether" does not exist`**: create it again with `createdb`, then run `python -m scripts.setup_db`.
+- **Login hangs or gives a 500 right after you fixed the database**: the server still holds its old connections. Restart uvicorn.
+- **Grey map tiles**: usually an ad blocker on localhost, or no internet. The tiles come from OpenStreetMap and Esri.
+- **The AI box says there is no model (ยังไม่มีโมเดล AI)**: there's no `ai/weights/road_damage.pt` yet. Run `python -m ai.train` first (see step 3).
+- **Running `python -m scripts.setup_db` again** wipes all data and puts back only the sample data.
 
 ## How the system fits together
 
