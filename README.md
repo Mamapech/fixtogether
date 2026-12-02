@@ -15,7 +15,7 @@ There are three kinds of users.
 **Citizens** can
 
 - sign up with their national ID and phone number, then confirm with a 6 digit OTP
-- report damage: photo (or a sample photo), description, an optional voice note for people who don't like typing, GPS button and a draggable pin on the map
+- report damage: photo (or a sample photo), description, an optional voice note for people who don't like typing, GPS button and a draggable pin on the map (street map or satellite photo, switch with the layer button on the map)
 - see the AI result right away before sending, including a heatmap of where the model "looked"
 - follow all their cases with a timeline of every status change, cancel a case that hasn't been reviewed yet
 - get notifications when something changes, and rate the repair (1 to 5 stars) after the case is closed
@@ -23,7 +23,7 @@ There are three kinds of users.
 **Officers** (the local office, e.g. a municipality) get a dashboard with
 
 - KPI cards: total cases, waiting for review, being repaired, closed, approved budget, average rating
-- a map of every case in their area, colored by status, and a donut chart of severity from the AI reports
+- a map of every case in their area, colored by status (street or satellite view), and a donut chart of severity from the AI reports
 - a case table with a status filter
 - approve / reject / cancel a case, or ask the AI to evaluate the photo again
 - issue a work order: pick a repair team, set the budget (prefilled with the AI estimate), deadline and instructions
@@ -111,7 +111,9 @@ Create an empty database:
 createdb -U postgres fixtogether
 ```
 
-or run `docker compose up -d` to start Postgres in Docker (user/password `postgres`/`postgres`).
+or run `docker compose up -d` to start Postgres in Docker (user/password `postgres`/`postgres`). Don't run both: the Docker one also uses port 5432.
+
+If you installed Postgres with the EnterpriseDB installer on macOS, `psql` and `createdb` aren't on your PATH. They're in `/Library/PostgreSQL/<version>/bin/`, so either use the full path or add that folder to your PATH.
 
 ### 2. Install
 
@@ -122,7 +124,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` if your Postgres login is different, and change `SECRET_KEY`.
+Open `.env` and set `DATABASE_URL` to your real Postgres user and password. The example uses `postgres`/`postgres`, which only matches the Docker setup; with any other install you'll get `password authentication failed` until you change it. Also change `SECRET_KEY`, and `ADMIN_PASSWORD` if you want the officer accounts to have their own password.
 
 ### 3. Train the model
 
@@ -147,6 +149,8 @@ To check a trained model on another folder of photos:
 python -m ai.evaluate --data path/to/photos
 ```
 
+The trained model isn't in the repository (`ai/weights/*.pt` is in `.gitignore` because it's about 40 MB), so after cloning you need to train one or copy `road_damage.pt` into `ai/weights/` yourself.
+
 The app still works without a model. Cases are saved without an AI report and the officer can run the AI later from the case page.
 
 ### 4. Create tables and sample data
@@ -163,15 +167,23 @@ This creates all the tables, two offices, three repair teams, two citizens and s
 uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000. All demo accounts use password `demo1234`:
+Open http://localhost:8000. Demo accounts:
 
-| Role | Username |
-| --- | --- |
-| Citizen | `somchai`, `paada` |
-| Officer | `officer01` (Sriracha), `officer02` (Bang Phra) |
-| Repair team | `tech01`, `tech02`, `tech03` |
+| Role | Username | Password |
+| --- | --- | --- |
+| Citizen | `somchai`, `paada` | `demo1234` |
+| Officer | `officer01` (Sriracha), `officer02` (Bang Phra) | `ADMIN_PASSWORD` from `.env` (`demo1234` if not set) |
+| Repair team | `tech01`, `tech02`, `tech03` | `demo1234` |
 
 When you sign up a new account, the OTP is printed in the server log and shown on the page, since there's no SMS provider connected (`SMS_MODE=console`).
+
+### Common problems
+
+- **"This site can't be reached" on localhost:8000**: the server isn't running. Start it with `uvicorn app.main:app --reload` (with the virtualenv activated) and keep that terminal open.
+- **`password authentication failed for user "postgres"`**: the password in `DATABASE_URL` doesn't match your Postgres. Fix `.env`.
+- **`database "fixtogether" does not exist`**: create it again with `createdb -U postgres fixtogether`, then run `python -m scripts.setup_db`.
+- **Login hangs or gives a 500 after you fixed the database**: the server still holds its old connections. Restart uvicorn.
+- **Maps are grey**: the map tiles come from OpenStreetMap and Esri, so the browser needs internet access. An ad blocker can also block them; turn it off for localhost.
 
 ### Tests
 
@@ -231,7 +243,7 @@ app/
   routes/           pages and API
   services/         business logic
   templates/        Jinja pages
-  static/           CSS, JS, sample photos, Leaflet and Chart.js
+  static/           CSS, JS (basemap.js sets up the street/satellite maps), sample photos, Leaflet and Chart.js
 db/schema.sql       tables
 scripts/            setup_db.py (tables + sample data), make_samples.py
 tests/
