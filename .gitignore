@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+venv/
+uploads/
+data/
+ai/weights/*.pt
+ai/weights/*.json
+.pytest_cache/
+.Rhistory
+.DS_Store

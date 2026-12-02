@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}FixTogether{% endblock %} · FixTogether</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/css/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="logo">FT</span>
+      <span>FixTogether<small>แจ้งถนนชำรุด · ประเมินด้วย AI</small></span>
+    </a>
+    {% if user %}
+    <nav>
+      {% if user.role == 'citizen' %}
+        <a href="/citizen/report" class="{{ 'on' if request.url.path == '/citizen/report' }}">แจ้งถนนเสียหาย</a>
+        <a href="/citizen/cases" class="{{ 'on' if request.url.path == '/citizen/cases' }}">ติดตามสถานะ/ประวัติ</a>
+      {% elif user.role == 'admin' %}
+        <a href="/officer" class="on">ศูนย์ควบคุม</a>
+      {% else %}
+        <a href="/tech" class="on">ใบงานของฉัน</a>
+      {% endif %}
+      <a href="/notifications" class="bell">แจ้งเตือน{% if unread %}<b>{{ unread }}</b>{% endif %}</a>
+      <span class="who">{{ user.display_name }}</span>
+      <form method="post" action="/logout"><button class="link">ออกจากระบบ</button></form>
+    </nav>
+    {% endif %}
+  </header>
+
+  {% if flash %}
+  <div class="flash {{ flash.kind }}">{{ flash.text }}</div>
+  {% endif %}
+
+  <main class="{% block main_class %}page{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}ใบงานของฉัน{% endblock %}
+{% block content %}
+<div class="head-row">
+  <div>
+    <p class="muted small">ทีมช่างซ่อมบำรุงภาคสนาม</p>
+    <h1>ใบงานซ่อมบำรุงของฉัน</h1>
+  </div>
+  <a class="btn ghost" href="/tech">↻ รีเฟรช</a>
+</div>
+
+<div class="tabs pills">
+  <a href="/tech" class="{{ 'on' if not status }}">ทั้งหมด ({{ all_count }})</a>
+  {% for key, label in WORK_ORDER_STATUS.items() %}
+  <a href="/tech?status={{ key }}" class="{{ 'on' if status == key }}">{{ label }} ({{ counts[key] }})</a>
+  {% endfor %}
+</div>
+
+<div class="orders">
+  {% for o in orders %}
+  <article class="card order">
+    <img src="{{ o.damage_image }}" alt="">
+    <div class="grow">
+      <div class="line">
+        <b>{{ o.work_order_id }}</b> <span class="muted">เคส {{ o.case_id }}</span>
+        <span class="status w-{{ o.repair_status }}">{{ WORK_ORDER_STATUS[o.repair_status] }}</span>
+      </div>
+      <p>{{ o.location_text or '' }}</p>
+      <p class="small">{{ o.issue_detail }}</p>
+      {% if o.damage_type %}<span class="tag">AI: {{ damage_label(o.damage_type) }} · {{ severity_label(o.severity_level) }}</span>{% endif %}
+      <p class="small"><b>งบ:</b> {{ o.approved_budget | baht }} · <b>กำหนดเสร็จ:</b> {{ o.target_date | d }}</p>
+      {% if o.instructions %}<p class="small"><b>ข้อสั่งการ:</b> {{ o.instructions }}</p>{% endif %}
+      {% if o.recommendation %}<p class="small muted">แนวทางจาก AI: {{ o.recommendation }}</p>{% endif %}
+      {% if o.repair_status == 'revision' and o.revision_note %}
+      <p class="warn-box">ผลการตรวจรับ: {{ o.revision_note }} กรุณาแก้ไขแล้วส่งใหม่</p>
+      {% endif %}
+
+      <div class="action-row">
+        <a class="btn ghost small" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination={{ o.latitude }},{{ o.longitude }}">นำทาง</a>
+        <a class="btn ghost small" href="/cases/{{ o.case_id }}">รายละเอียด</a>
+        {% if o.repair_status in ('assigned', 'revision') %}
+        <form method="post" action="/tech/orders/{{ o.work_order_id }}/start"><button class="btn small">เริ่มงาน</button></form>
+        {% endif %}
+      </div>
+
+      {% if o.repair_status in ('in_progress', 'revision') %}
+      <details class="submit-box">
+        <summary class="btn small">📷 ส่งผลงานซ่อมเสร็จ</summary>
+        <form method="post" action="/tech/orders/{{ o.work_order_id }}/submit" enctype="multipart/form-data" class="form">
+          <label>ภาพหลังซ่อม
+            <input type="file" name="image" accept="image/*" capture="environment">
+          </label>
+          <label class="check"><input type="checkbox" name="use_sample" value="true"> ใช้ภาพตัวอย่าง "ลาดยางใหม่" (สำหรับทดสอบ)</label>
+          <label>รายละเอียดการซ่อม
+            <textarea name="remarks" rows="2" placeholder="เช่น ตัดขอบหลุม ลง Hot Mix บดอัดเรียบ เปิดการจราจรแล้ว"></textarea>
+          </label>
+          <button class="btn dark">ส่งตรวจรับงาน</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  <p class="muted">ไม่มีใบงานในสถานะนี้</p>
+  {% endfor %}
+</div>
+{% endblock %}

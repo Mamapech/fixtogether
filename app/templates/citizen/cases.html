@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}ติดตามสถานะ{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="head-row">
+    <div>
+      <h1>ประวัติการแจ้งเหตุของคุณ</h1>
+      <p class="muted">ติดตามขั้นตอนการดำเนินงานของทุกเรื่องที่แจ้งไว้</p>
+    </div>
+    <a class="btn" href="/citizen/report">+ แจ้งเรื่องใหม่</a>
+  </div>
+
+  <div class="case-list">
+    {% for c in cases %}
+    <article class="case-item">
+      <img src="{{ c.damage_image }}" alt="">
+      <div class="grow">
+        <div class="line">
+          <b>{{ c.case_id }}</b>
+          <span class="status s-{{ c.case_status }}">{{ CASE_STATUS[c.case_status] }}</span>
+        </div>
+        <p class="muted small">{{ c.report_date | dt }} · {{ c.location_text or 'ไม่ระบุสถานที่' }}</p>
+        <p>{{ c.issue_detail }}</p>
+        {% if c.damage_type %}
+        <span class="tag">AI: {{ damage_label(c.damage_type) }}</span>
+        {% if c.is_damaged %}<span class="tag sev-{{ c.severity_level }}">{{ severity_label(c.severity_level) }}</span>{% endif %}
+        {% endif %}
+        {% if c.status_note %}<p class="note small">{{ c.status_note }}</p>{% endif %}
+      </div>
+      <div class="actions">
+        <a class="btn ghost" href="/cases/{{ c.case_id }}">ดูรายละเอียด</a>
+        {% if c.case_status == 'closed' and not c.rating_score %}
+        <a class="btn" href="/cases/{{ c.case_id }}#feedback">ให้คะแนน</a>
+        {% elif c.rating_score %}
+        <span class="stars">{{ '★' * c.rating_score }}{{ '☆' * (5 - c.rating_score) }}</span>
+        {% endif %}
+      </div>
+    </article>
+    {% else %}
+    <p class="muted">ยังไม่มีเรื่องที่แจ้ง</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

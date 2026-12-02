@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}เข้าสู่ระบบ{% endblock %}
+{% block main_class %}auth{% endblock %}
+{% block content %}
+<section class="auth-side">
+  <h1>ถนนพังตรงไหน<br>ถ่ายรูปแล้วส่งมาได้เลย</h1>
+  <p>FixTogether รับแจ้งถนนชำรุดจากประชาชน ให้ AI ช่วยดูว่าเสียหายแบบไหน รุนแรงแค่ไหน แล้วส่งต่อให้หน่วยงานออกใบงานซ่อม ติดตามได้ทุกขั้นตอนจนปิดงาน</p>
+  <ul class="steps">
+    <li><b>1</b> ถ่ายรูป + ปักหมุดตำแหน่ง</li>
+    <li><b>2</b> AI ประเมินประเภทและความรุนแรง</li>
+    <li><b>3</b> หน่วยงานอนุมัติและมอบหมายช่าง</li>
+    <li><b>4</b> ช่างซ่อม ส่งรูปหลังซ่อม ตรวจรับ ปิดงาน</li>
+  </ul>
+</section>
+
+<section class="card auth-card">
+  <div class="tabs">
+    <a href="/login?tab=citizen" class="{{ 'on' if tab != 'staff' }}">ประชาชนทั่วไป</a>
+    <a href="/login?tab=staff" class="{{ 'on' if tab == 'staff' }}">เจ้าหน้าที่ / ทีมช่าง</a>
+  </div>
+
+  {% if tab == 'staff' %}
+  <p class="note">สำหรับเจ้าหน้าที่หน่วยงานและทีมช่างซ่อมบำรุงเท่านั้น</p>
+  {% endif %}
+
+  <form method="post" action="/login" class="form">
+    <input type="hidden" name="tab" value="{{ 'staff' if tab == 'staff' else 'citizen' }}">
+    <label>{{ 'รหัสเจ้าหน้าที่' if tab == 'staff' else 'ชื่อผู้ใช้ หรือ เลขบัตรประชาชน' }}
+      <input name="username" required autocomplete="username">
+    </label>
+    <label>รหัสผ่าน
+      <input name="password" type="password" required autocomplete="current-password">
+    </label>
+    <label class="check"><input type="checkbox" name="remember" value="true"> จำการเข้าสู่ระบบไว้ 30 วัน</label>
+    <button class="btn {{ 'dark' if tab == 'staff' }} wide">{{ 'เข้าสู่ระบบเจ้าหน้าที่' if tab == 'staff' else 'เข้าสู่ระบบประชาชน' }} →</button>
+  </form>
+
+  {% if tab != 'staff' %}
+  <p class="center muted">ยังไม่มีบัญชี? <a href="/register">สมัครสมาชิกใหม่</a></p>
+  {% endif %}
+</section>
+{% endblock %}

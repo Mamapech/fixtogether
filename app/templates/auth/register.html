@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}สมัครสมาชิก{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>สมัครสมาชิกใหม่</h1>
+  <p class="muted">ลงทะเบียนครั้งเดียว ใช้แจ้งเหตุได้ตลอด ระบบจะส่ง OTP ไปที่เบอร์โทรเพื่อยืนยันตัวตน</p>
+
+  {% if errors %}
+  <ul class="errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <form method="post" action="/register" class="form">
+    <label>เลขบัตรประชาชน 13 หลัก
+      <input name="citizen_id" inputmode="numeric" maxlength="17" required value="{{ form.citizen_id or '' }}">
+    </label>
+    <label>ชื่อ-นามสกุล
+      <input name="full_name" required value="{{ form.full_name or '' }}">
+    </label>
+    <div class="row">
+      <label>ชื่อผู้ใช้ (Username)
+        <input name="username" required value="{{ form.username or '' }}" autocomplete="username">
+      </label>
+      <label>เบอร์โทรศัพท์
+        <input name="phone" inputmode="tel" required value="{{ form.phone or '' }}">
+      </label>
+    </div>
+    <label>ที่อยู่ (ไม่บังคับ)
+      <textarea name="address" rows="2">{{ form.address or '' }}</textarea>
+    </label>
+    <label>รหัสผ่าน (อย่างน้อย 8 ตัว)
+      <input name="password" type="password" minlength="8" required autocomplete="new-password">
+    </label>
+    <button class="btn wide">สมัครสมาชิก & ขอรับรหัส OTP →</button>
+  </form>
+  <p class="center muted"><a href="/login">กลับไปหน้าเข้าสู่ระบบ</a></p>
+</section>
+{% endblock %}

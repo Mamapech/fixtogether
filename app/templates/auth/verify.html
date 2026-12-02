@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}ยืนยัน OTP{% endblock %}
+{% block content %}
+<section class="card narrow center">
+  <h1>ยืนยันรหัส OTP</h1>
+  <p class="muted">กรอกรหัส 6 หลักที่ส่งไปทาง SMS{% if pending.ref_code %} (Ref: <b>{{ pending.ref_code }}</b>){% endif %}</p>
+  <form method="post" action="/register/verify" class="form">
+    <input name="code" class="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code">
+    <button class="btn wide">✔ ยืนยันรหัส OTP</button>
+  </form>
+  <form method="post" action="/register/resend">
+    <button class="link">ไม่ได้รับรหัส? ขอใหม่</button>
+  </form>
+</section>
+{% endblock %}

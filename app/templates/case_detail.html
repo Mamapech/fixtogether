@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}{{ case.case_id }}{% endblock %}
+{% block content %}
+{% set ai = case.ai %}
+{% set wo = case.work_order %}
+<div class="head-row">
+  <div>
+    <h1>{{ case.case_id }} <span class="status s-{{ case.case_status }}">{{ CASE_STATUS[case.case_status] }}</span></h1>
+    <p class="muted">แจ้งเมื่อ {{ case.report_date | dt }} โดย {{ case.citizen_name }} · {{ case.org_name or 'ยังไม่ระบุหน่วยงาน' }}</p>
+  </div>
+  <a class="btn ghost" href="{{ '/officer' if user.role == 'admin' else ('/tech' if user.role == 'technician' else '/citizen/cases') }}">← กลับ</a>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>ความเสียหายที่แจ้ง</h2>
+    <div class="photos">
+      <figure><img src="{{ case.damage_image }}" alt=""><figcaption>ก่อนซ่อม</figcaption></figure>
+      {% if case.results %}
+      <figure><img src="{{ case.results[0].repaired_image }}" alt=""><figcaption>หลังซ่อม</figcaption></figure>
+      {% endif %}
+    </div>
+    <p>{{ case.issue_detail }}</p>
+    {% if case.voice_url %}<audio controls src="{{ case.voice_url }}"></audio>{% endif %}
+    <p class="muted small">{{ case.location_text or '' }} ({{ '%.5f' % case.latitude }}, {{ '%.5f' % case.longitude }})
+      · <a target="_blank" href="https://www.google.com/maps?q={{ case.latitude }},{{ case.longitude }}">เปิดแผนที่</a></p>
+    <div id="map" class="map small-map" data-lat="{{ case.latitude }}" data-lng="{{ case.longitude }}"></div>
+  </section>
+
+  <section class="card">
+    <h2>รายงานจาก AI</h2>
+    {% if ai %}
+    <div class="ai-grid">
+      <span>ผล</span><b>{% if ai.is_damaged %}<span class="tag bad">เสียหาย</span>{% else %}<span class="tag good">ไม่เสียหาย</span>{% endif %}</b>
+      <span>ประเภท</span><b>{{ damage_label(ai.damage_type) }}</b>
+      <span>ความรุนแรง</span><b>{{ severity_label(ai.severity_level) }}</b>
+      <span>พื้นที่เสียหายในภาพ</span><b>{{ ai.damage_area_ratio | pct }}</b>
+      <span>งบประมาณประเมิน</span><b>{{ ai.estimated_budget | baht }}</b>
+      <span>ระยะเวลาซ่อมประเมิน</span><b>{{ ai.estimated_duration }} วัน</b>
+      <span>ความมั่นใจ</span><b>{{ ai.confidence_score | pct }}</b>
+      <span>โมเดล</span><b class="small">{{ ai.model_version }}</b>
+    </div>
+    <p class="desc">{{ ai.description }}</p>
+    <p><b>แนวทางซ่อม:</b> {{ ai.recommendation }}</p>
+    {% if ai.needs_review %}<p class="warn small">ความมั่นใจต่ำกว่าเกณฑ์ ควรให้เจ้าหน้าที่ตรวจสอบรูปอีกครั้ง</p>{% endif %}
+    {% if ai.heatmap_image %}
+    <figure class="heat"><img src="{{ ai.heatmap_image }}" alt=""><figcaption>บริเวณที่ AI ใช้ตัดสิน (Grad-CAM)</figcaption></figure>
+    {% endif %}
+    {% if ai.probabilities %}
+    <div class="bars">
+      {% for name, p in ai.probabilities.items() | sort(attribute='1', reverse=true) %}
+      <div class="bar"><span>{{ damage_label(name) }}</span><i style="width: {{ (p * 100) | round(1) }}%"></i><em>{{ p | pct }}</em></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if case.ai_reports | length > 1 %}
+    <p class="muted small">ประเมินมาแล้ว {{ case.ai_reports | length }} ครั้ง แสดงผลล่าสุด</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">ยังไม่มีผลจาก AI</p>
+    {% endif %}
+  </section>
+</div>
+
+{% if user.role == 'admin' %}
+<section class="card">
+  <h2>การจัดการของหน่วยงาน</h2>
+  {% if case.case_status == 'pending_review' %}
+  <div class="action-row">
+    <form method="post" action="/officer/cases/{{ case.case_id }}/approve"><button class="btn">✔ อนุมัติเคส (เคสถูกสร้าง)</button></form>
+    <form method="post" action="/officer/cases/{{ case.case_id }}/reanalyze"><button class="btn ghost">↻ ให้ AI ประเมินใหม่</button></form>
+  </div>
+  <form method="post" action="/officer/cases/{{ case.case_id }}/reject" class="inline">
+    <input name="reason" placeholder="เหตุผลที่ปฏิเสธ เช่น รูปไม่ชัด / ไม่ใช่ถนนสาธารณะ" required>
+    <button class="btn danger">ปฏิเสธเคส</button>
+  </form>
+  {% endif %}
+
+  {% if case.case_status == 'case_created' %}
+  <form method="post" action="/officer/cases/{{ case.case_id }}/assign" class="form">
+    <h3>ออกใบงานและมอบหมายทีมช่าง</h3>
+    <div class="row">
+      <label>ทีมช่างผู้รับผิดชอบ
+        <select name="technician_id" required>
+          {% for t in technicians %}
+          <option value="{{ t.technician_id }}">{{ t.full_name }} ({{ t.team_name }}) · งานค้าง {{ t.open_orders }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>งบประมาณที่อนุมัติ (บาท)
+        <input name="budget" type="number" min="0" step="100" required value="{{ (ai.estimated_budget if ai else 0) | int }}">
+      </label>
+      <label>กำหนดเสร็จ
+        <input name="target_date" type="date">
+      </label>
+    </div>
+    <label>ข้อสั่งการเพิ่มเติม
+      <input name="instructions" placeholder="เช่น ให้ซ่อมช่วงกลางคืนเลี่ยงรถติด">
+    </label>
+    <button class="btn">ออกใบงาน</button>
+  </form>
+  <form method="post" action="/officer/cases/{{ case.case_id }}/cancel" class="inline">
+    <input name="reason" placeholder="เหตุผลที่ยกเลิก">
+    <button class="btn danger ghost">ยกเลิกเคส</button>
+  </form>
+  {% endif %}
+
+  {% if case.case_status == 'under_inspection' and wo %}
+  <form method="post" action="/officer/work-orders/{{ wo.work_order_id }}/inspect" class="form">
+    <h3>ตรวจรับงาน {{ wo.work_order_id }}</h3>
+    {% if case.results %}<p><b>หมายเหตุจากช่าง:</b> {{ case.results[0].remarks or '-' }}</p>{% endif %}
+    <label>ความเห็นการตรวจรับ
+      <textarea name="note" rows="2" placeholder="เช่น งานเรียบร้อย ผิวทางราบเรียบ / บดอัดยังไม่สม่ำเสมอ"></textarea>
+    </label>
+    <div class="action-row">
+      <button class="btn warn" name="decision" value="revise">สั่งแก้ไขงาน</button>
+      <button class="btn ok" name="decision" value="pass">✔ ตรวจรับผ่าน & ปิดงาน</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if case.case_status in ('assigned', 'in_progress', 'revision') %}
+  <p class="muted">รอทีมช่างดำเนินการ</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if wo %}
+<section class="card">
+  <h2>ใบงานซ่อมบำรุง {{ wo.work_order_id }}</h2>
+  <div class="ai-grid">
+    <span>ทีมช่าง</span><b>{{ wo.technician_name }} ({{ wo.team_name }})</b>
+    <span>สถานะใบงาน</span><b>{{ WORK_ORDER_STATUS[wo.repair_status] }}</b>
+    <span>งบประมาณอนุมัติ</span><b>{{ wo.approved_budget | baht }}</b>
+    <span>ออกใบงาน</span><b>{{ wo.issued_date | dt }}</b>
+    <span>เริ่มงาน</span><b>{{ wo.started_date | dt }}</b>
+    <span>กำหนดเสร็จ</span><b>{{ wo.target_date | d }}</b>
+  </div>
+  {% if wo.instructions %}<p><b>ข้อสั่งการ:</b> {{ wo.instructions }}</p>{% endif %}
+  {% for r in case.results %}
+  <div class="result">
+    <img src="{{ r.repaired_image }}" alt="">
+    <div>
+      <p class="small muted">ส่งผลงาน {{ r.completed_date | dt }}</p>
+      <p>{{ r.remarks or '' }}</p>
+      {% if r.is_approved is sameas true %}<span class="tag good">ตรวจรับผ่าน</span>
+      {% elif r.is_approved is sameas false %}<span class="tag bad">สั่งแก้ไข</span>
+      {% else %}<span class="tag">รอตรวจรับ</span>{% endif %}
+      {% if r.inspection_note %}<p class="small">{{ r.inspection_note }}</p>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <h2>ความคืบหน้า</h2>
+    <ol class="timeline">
+      {% for log in case.logs %}
+      <li>
+        <span class="status s-{{ log.status }}">{{ CASE_STATUS[log.status] }}</span>
+        <time>{{ log.created_at | dt }}</time>
+        {% if log.note %}<p>{{ log.note }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="card" id="feedback">
+    <h2>ความพึงพอใจ</h2>
+    {% if case.feedback %}
+    <p class="stars big">{{ '★' * case.feedback.rating_score }}{{ '☆' * (5 - case.feedback.rating_score) }}</p>
+    <p>{{ case.feedback.feedback_comment or '' }}</p>
+    {% elif case.case_status == 'closed' and user.role == 'citizen' %}
+    <form method="post" action="/citizen/cases/{{ case.case_id }}/feedback" class="form">
+      <div class="rate">
+        {% for n in range(5, 0, -1) %}
+        <input type="radio" name="rating" id="r{{ n }}" value="{{ n }}" required><label for="r{{ n }}">★</label>
+        {% endfor %}
+      </div>
+      <textarea name="comment" rows="2" placeholder="ข้อเสนอแนะ (ไม่บังคับ)"></textarea>
+      <button class="btn">ส่งแบบประเมิน</button>
+    </form>
+    {% else %}
+    <p class="muted">ประเมินได้หลังปิดงาน (ไม่บังคับ)</p>
+    {% endif %}
+    {% if user.role == 'citizen' and case.case_status == 'pending_review' %}
+    <form method="post" action="/citizen/cases/{{ case.case_id }}/cancel">
+      <button class="btn danger ghost">ยกเลิกเรื่องนี้</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const box = document.getElementById("map");
+  const at = [+box.dataset.lat, +box.dataset.lng];
+  const m = L.map(box, { scrollWheelZoom: false }).setView(at, 16);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  L.marker(at).addTo(m);
+</script>
+{% endblock %}

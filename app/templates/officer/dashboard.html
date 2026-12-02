@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}ศูนย์ควบคุม{% endblock %}
+{% block content %}
+<div class="kpis">
+  <div class="kpi"><span>เคสทั้งหมด</span><b>{{ stats.total }}</b></div>
+  <div class="kpi orange"><span>รอตรวจสอบ</span><b>{{ stats.pending }}</b></div>
+  <div class="kpi blue"><span>กำลังซ่อมแซม</span><b>{{ stats.working }}</b></div>
+  <div class="kpi green"><span>ปิดงานสำเร็จ</span><b>{{ stats.closed }}</b></div>
+  <div class="kpi"><span>งบประมาณรวมที่อนุมัติ</span><b>{{ stats.budget | baht }}</b></div>
+  <div class="kpi"><span>ความพึงพอใจเฉลี่ย</span><b>{{ '%.1f' % stats.avg_rating }}<small>/5.0</small></b></div>
+</div>
+
+<div class="grid-3">
+  <section class="card">
+    <div class="head-row">
+      <div>
+        <h2>แผนที่จุดแจ้งเหตุในความรับผิดชอบ</h2>
+        <p class="muted small">คลิกหมุดเพื่อเปิดดูเคส</p>
+      </div>
+      <div class="legend"><i class="dot orange"></i>รอตรวจ <i class="dot blue"></i>ซ่อมอยู่ <i class="dot green"></i>ปิดงาน <i class="dot gray"></i>อื่น ๆ</div>
+    </div>
+    <div id="map" class="map"></div>
+  </section>
+  <section class="card">
+    <h2>สัดส่วนความรุนแรง (AI)</h2>
+    <p class="muted small">นับจากผลประเมินล่าสุดของเคสที่ AI บอกว่าเสียหาย</p>
+    <canvas id="severity" height="220"></canvas>
+  </section>
+</div>
+
+<section class="card">
+  <div class="head-row">
+    <div>
+      <h2>รายการคำร้องและใบงานทั้งหมดในพื้นที่</h2>
+      <p class="muted small">ตรวจรายงาน AI อนุมัติ ออกใบงาน และตรวจรับงาน</p>
+    </div>
+    <form method="get" class="inline">
+      <label class="small">กรองสถานะ:
+        <select name="status" onchange="this.form.submit()">
+          <option value="">ทั้งหมดทุกสถานะ</option>
+          {% for key, label in CASE_STATUS.items() %}
+          <option value="{{ key }}" {{ 'selected' if status == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>รหัสเคส</th><th>จุดเกิดเหตุ</th><th>ผลวิเคราะห์ AI</th><th>งบประมาณ</th><th>สถานะ</th><th>ผู้รับผิดชอบ</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for c in cases %}
+        <tr>
+          <td><b>{{ c.case_id }}</b><br><small class="muted">{{ c.report_date | dt }}</small></td>
+          <td>{{ c.location_text or ('%.4f, %.4f' % (c.latitude, c.longitude)) }}</td>
+          <td>
+            {% if c.damage_type %}
+            {{ damage_label(c.damage_type) }}
+            {% if c.is_damaged %}<span class="tag sev-{{ c.severity_level }}">{{ severity_label(c.severity_level) }}</span>{% endif %}
+            <br><small class="muted">มั่นใจ {{ c.confidence_score | pct }}{% if c.needs_review %} · ควรตรวจซ้ำ{% endif %}</small>
+            {% else %}<span class="muted">ยังไม่ประเมิน</span>{% endif %}
+          </td>
+          <td>{{ (c.approved_budget if c.approved_budget is not none else c.estimated_budget) | baht }}</td>
+          <td><span class="status s-{{ c.case_status }}">{{ CASE_STATUS[c.case_status] }}</span></td>
+          <td>{{ c.technician_name or '-' }}</td>
+          <td class="nowrap">
+            {% if c.case_status == 'pending_review' %}
+            <form method="post" action="/officer/cases/{{ c.case_id }}/approve" class="confirm" data-ask="อนุมัติเคส {{ c.case_id }} ใช่หรือไม่? สถานะจะเปลี่ยนเป็น 'เคสถูกสร้าง'"><button class="btn small">✔ อนุมัติ</button></form>
+            {% elif c.case_status == 'case_created' %}
+            <a class="btn small" href="/cases/{{ c.case_id }}">มอบหมายช่าง</a>
+            {% elif c.case_status == 'under_inspection' %}
+            <a class="btn small ok" href="/cases/{{ c.case_id }}">✔ ตรวจรับ</a>
+            {% endif %}
+            <a class="btn small ghost" href="/cases/{{ c.case_id }}">ดูรายละเอียด</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted center">ไม่มีเคสในสถานะนี้</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>ทีมช่างในสังกัด</h2>
+    <table>
+      <thead><tr><th>ช่าง</th><th>ทีม</th><th>สถานะ</th><th>งานค้าง</th></tr></thead>
+      <tbody>
+        {% for t in technicians %}
+        <tr><td>{{ t.full_name }}</td><td>{{ t.team_name }}</td>
+          <td><span class="tag {{ 'good' if t.work_status == 'available' else 'bad' }}">{{ 'พร้อมรับงาน' if t.work_status == 'available' else 'ติดภารกิจ' }}</span></td>
+          <td>{{ t.open_orders }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>สถิติย้อนหลังรายเดือน</h2>
+    <table>
+      <thead><tr><th>เดือน</th><th>แจ้งเข้า</th><th>ปิดงาน</th><th>งบที่อนุมัติ</th></tr></thead>
+      <tbody>
+        {% for m in stats.monthly %}
+        <tr><td>{{ m.month }}</td><td>{{ m.reported }}</td><td>{{ m.closed }}</td><td>{{ m.budget | baht }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">ยังไม่มีข้อมูล</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/chart.umd.js"></script>
+<script>
+  const pins = {{ pins | safe }};
+  const severity = {{ stats.severity | tojson }};
+</script>
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

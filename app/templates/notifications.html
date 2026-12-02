@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}แจ้งเตือน{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>การแจ้งเตือน</h1>
+  {% for n in items %}
+  <a class="notice {{ 'unread' if not n.is_read }}" href="{{ '/cases/' ~ n.case_id if n.case_id else '#' }}">
+    <span>{{ n.message }}</span>
+    <time>{{ n.created_at | dt }}</time>
+  </a>
+  {% else %}
+  <p class="muted">ยังไม่มีการแจ้งเตือน</p>
+  {% endfor %}
+</section>
+{% endblock %}

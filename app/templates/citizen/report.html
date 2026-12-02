@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}แจ้งถนนเสียหาย{% endblock %}
+{% block content %}
+<form method="post" action="/citizen/report" enctype="multipart/form-data" class="report" id="report-form">
+  <section class="card">
+    <h1>แจ้งเหตุถนนชำรุดเสียหาย</h1>
+    <p class="muted">แนบรูปและพิกัด ระบบจะให้ AI วิเคราะห์ก่อนส่งต่อเจ้าหน้าที่</p>
+
+    <label class="drop" id="drop">
+      <input type="file" name="image" id="image" accept="image/*" capture="environment">
+      <img id="preview" alt="" hidden>
+      <span id="drop-text">แตะเพื่อถ่ายภาพ หรือเลือกรูป<br><small>JPG / PNG ไม่เกิน 8 MB</small></span>
+    </label>
+
+    <div class="samples">
+      <span>ภาพตัวอย่าง:</span>
+      {% for key, label in samples.items() %}
+      <button type="button" class="chip" data-sample="{{ key }}">{{ label }}</button>
+      {% endfor %}
+      <input type="hidden" name="sample" id="sample">
+    </div>
+
+    <label>รายละเอียดปัญหา
+      <textarea name="detail" rows="3" required placeholder="เช่น หลุมลึกประมาณ 10 ซม. อยู่ช่องซ้าย รถมอเตอร์ไซค์ตกบ่อย"></textarea>
+    </label>
+
+    <div class="voice">
+      <button type="button" class="btn ghost" id="record">● อัดเสียงอธิบาย</button>
+      <span id="record-status" class="muted">ไม่สะดวกพิมพ์ก็พูดแทนได้</span>
+      <input type="file" name="voice" id="voice" accept="audio/*" hidden>
+      <audio id="voice-preview" controls hidden></audio>
+    </div>
+
+    <label>สถานที่เกิดเหตุ
+      <div class="inline">
+        <input name="location_text" id="location_text" placeholder="เช่น หน้าตลาดเช้า ซอย 5">
+        <button type="button" class="btn ghost" id="gps">⌖ ดึง GPS</button>
+      </div>
+    </label>
+    <p class="muted small">พิกัด: <span id="coords"></span></p>
+    <input type="hidden" name="latitude" id="lat" value="13.1219">
+    <input type="hidden" name="longitude" id="lng" value="100.9187">
+
+    <button class="btn wide" id="send">ส่ง ยืนยันการแจ้งเหตุ</button>
+  </section>
+
+  <section class="card">
+    <h2>ระบุพิกัดบนแผนที่</h2>
+    <p class="muted small">คลิกหรือลากหมุดเพื่อปรับตำแหน่ง</p>
+    <div id="map" class="map"></div>
+
+    <div class="ai-box" id="ai-box">
+      <div class="ai-head"><b>ผลการวิเคราะห์ AI เบื้องต้น</b><span id="ai-model" class="muted small"></span></div>
+      <div id="ai-body" class="muted">รอภาพถ่าย...</div>
+      <img id="ai-heat" alt="จุดที่ AI มองว่าเสียหาย" hidden>
+    </div>
+  </section>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/report.js"></script>
+{% endblock %}
